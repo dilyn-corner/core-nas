@@ -52,10 +52,10 @@ package-repositories:
   - type: apt
     ppa: deadsnakes/ppa
     key-id: F23C5A6CF475977595C89F51BA6932366A755776
-  # Will be available starting on core26
-  # - type: apt
-  #   ppa: jdxcode/mise
-  #   key-id: 38A097C0CCE691795E4B15BE23997D3EEE1EDC52
+    # Will be available starting on core26
+    # - type: apt
+    #   ppa: jdxcode/mise
+    #   key-id: 38A097C0CCE691795E4B15BE23997D3EEE1EDC52
 
 # postgres hates to run with root permissions and this is a workaround to allow
 # a snap to drop privileges to some non-root user.
@@ -89,6 +89,8 @@ layout:
     bind-file: $SNAP/graphics/usr/lib/jellyfin-ffmpeg/share/libdrm/amdgpu.ids
   /usr/lib/jellyfin-ffmpeg:
     symlink: $SNAP/graphics/usr/lib/jellyfin-ffmpeg
+  /usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libheif:
+    symlink: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libheif
   /usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/intel-opencl:
     bind: $SNAP/graphics/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/intel-opencl
   /usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/ImageMagick-6.9.11:
@@ -110,14 +112,7 @@ apps:
     command-chain: [usr/bin/graphics-core22-wrapper]
     daemon: simple
     install-mode: disable
-    plugs:
-      - graphics-core22
-      - network
-      - network-bind
-      - mount-observe
-      - opengl
-      - postgresql
-      - removable-media
+    plugs: [graphics-core22, network, network-bind, mount-observe, opengl, postgresql, removable-media]
     # Documentation for all the supported env variables available at https://immich.app/docs/install/environment-variables
     # Any user-configurable environment variables can be set via snap
     # configuration and will be set to expected defaults in immich-server.sh
@@ -160,45 +155,31 @@ apps:
     install-mode: disable
     plugs: [network, network-bind]
     environment:
-      LD_PRELOAD: "${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libmimalloc.so.2"
+      NODE_ENV: production
       PYTHONUNBUFFERED: "1"
       PYTHONDONTWRITEBYTECODE: "1"
-      NODE_ENV: production
-      IMMICH_BUILD_DATA: "$SNAP/usr/lib/immich/build"
       TRANSFORMERS_CACHE: /tmp/cache
+      IMMICH_BUILD_DATA: ${SNAP}/usr/lib/immich/build
       PATH: ${SNAP}/postgresql/usr/lib/postgresql/14/bin:${SNAP}/graphics/bin:${SNAP}/graphics/usr/bin:${PATH}
       LD_LIBRARY_PATH: ${SNAP}/postgresql/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}
+      LD_PRELOAD: ${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libmimalloc.so.2
 
 parts:
-  # mise packages from the PPA aren't available until Resolute; for now, add a
-  # simple part to get mise.
-  # Use the static mise to avoid glibc symbol errors.
-  # This is used to build the plugins, which can be made available once we transition to core24
-  # mise:
-  #   source: https://github.com/jdx/mise/releases/download/v2026.3.9/mise-v2026.3.9-linux-x64-musl.tar.xz
-  #   plugin: dump
-  #   stage:
-  #     - bin/mise
-  #   prime:
-  #     - -*
-
-  immich:
-    # after: [mise]
-    plugin: python
-    source: https://github.com/immich-app/immich
-    source-depth: 1
-    source-type: git
-    source-tag: v2.5.6
-    build-snaps: [node/22/stable]
-    stage-snaps: [node/22/stable]
+  libvips:
+    plugin: meson
+    source: https://github.com/libvips/libvips/releases/download/v8.18.2/vips-8.18.2.tar.xz
+    meson-parameters:
+      - --prefix=/usr
+      - --buildtype=release
+      - -Dexamples=false
     build-packages:
+      - build-essential
       - libcfitsio-dev
       - libexif-dev
       - libexpat1-dev
       - libfftw3-dev
       - libglib2.0-dev
       - libgsf-1-dev
-      - libheif-dev
       - libimagequant-dev
       - libjpeg-turbo8-dev
       - liblcms2-dev
@@ -211,21 +192,61 @@ parts:
       - libpoppler-glib-dev
       - librsvg2-dev
       - libtiff5-dev
-      - libvips-dev
       - libwebp-dev
-      - libpython3.11-dev:${CRAFT_ARCH_BUILD_FOR}
-      - python3.11
+      - meson
+      - ninja-build
+      - pkg-config
+    override-build: |
+      craftctl default
+
+      # Install to the host as this is a build-time requirement
+      ninja install
+    # stage:
+    #   - -*
+
+  immich:
+    after: [libvips]
+    plugin: nil
+    source: https://github.com/immich-app/immich
+    source-depth: 1
+    source-type: git
+    source-tag: v2.6.3
+    build-snaps: [node/22/stable]
+    stage-snaps: [node/22/stable]
+    build-packages:
+      - libcfitsio-dev
+      - libexif-dev
+      - libexpat1-dev
+      - libfftw3-dev
+      - libglib2.0-dev
+      - libgsf-1-dev
+      - libimagequant-dev
+      - libjpeg-turbo8-dev
+      - libheif-dev
+      - liblcms2-dev
+      - libmatio-dev
+      - libopenexr-dev
+      - libopenjp2-7-dev
+      - libopenslide-dev
+      - liborc-dev
+      - libpango1.0-dev
+      - libpoppler-glib-dev
+      - librsvg2-dev
+      - libtiff5-dev
+      - libwebp-dev
+      # mise packages will be available starting with resolute
+      # - mise
     stage-packages:
-      - libstdc++6:${CRAFT_ARCH_BUILD_FOR}
       - libvips42:${CRAFT_ARCH_BUILD_FOR}
+      - libstdc++6:${CRAFT_ARCH_BUILD_FOR}
       - perl:${CRAFT_ARCH_BUILD_FOR}
-      - python3.11:${CRAFT_ARCH_BUILD_FOR}
     build-environment:
+      - CI: "1"
+      - SHARP_FORCE_GLOBAL_LIBVIPS: "true"
       - COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
       - NODE_OPTIONS: --max-old-space-size=4096
-      # - MISE_TRUSTED_CONFIG_PATHS: "${CRAFT_PART_BUILD}/plugins/mise.toml"
-      - SHARPIGNORE_GLOBAL_LIBVIPS: "true"
-      - CI: "1"
+      - MISE_TRUSTED_CONFIG_PATHS: ${CRAFT_PART_BUILD}/plugins/mise.toml
+      - PATH: "$HOME/.local/bin:$PATH"
     override-pull: |
       craftctl default
 
@@ -233,8 +254,8 @@ parts:
 
       # Unecessary license
       rm cli/LICENSE
-      # Interrupts unattended builds -- can be enabled when we transition to core24
-      # rm "${CRAFT_PART_SRC}/mise.toml"
+      # Interrupts unattended builds
+      rm -f "${CRAFT_PART_SRC}/mise.toml"
 
       craftctl set version=$(git describe --tags)
 
@@ -242,26 +263,8 @@ parts:
       npm install --global corepack@latest
       corepack enable pnpm
 
-      # Avoid calling npm during builds
-      pnpm fetch \
-        --ignore-scripts
-
-      pnpm install      \
-        --offline       \
-        --filter immich \
-        --frozen-lockfile
-
-      _sharp_dir="$(pnpm patch sharp | sed -n '3p' | sed 's/^[[:space:]]*//')"
-      cd "${_sharp_dir}"
-      sed -i 's/|| npm run build",/|| pnpm run build",/' package.json
-      cd -
-
-      # Run the scripts
-      pnpm patch-commit "${_sharp_dir}" 
-
-      # Fix a dependency resolution problem
-      cd "${CRAFT_PART_SRC}/web"
-      pnpm add 'three@^0.179.0'
+      # Install mise to build the plugins
+      curl -sSL https://mise.run | sh
     override-build: |
       install -Dm644 LICENSE \
         "${CRAFT_PART_INSTALL}/usr/lib/immich/app/LICENSE"
@@ -274,10 +277,6 @@ parts:
 
       # Server
       cd "${CRAFT_PART_BUILD}/server"
-
-      pnpm exec nest build \
-        --type-check
-
       pnpm              \
         --filter immich \
         --frozen-lockfile build
@@ -289,7 +288,6 @@ parts:
         --no-optional deploy \
         "${CRAFT_PART_INSTALL}/usr/lib/immich/app/server"
       cd -
-      ## 
 
       # SDK and web frontend
       pnpm                   \
@@ -304,39 +302,73 @@ parts:
       mkdir -p "${CRAFT_PART_INSTALL}/usr/lib/immich/build"
       cp -af "${CRAFT_PART_BUILD}/web/build" "${CRAFT_PART_INSTALL}/usr/lib/immich/build/www"
 
-      # Plugins - these can be available once we transition to core24
-      # cd plugins
-      # mise install
-      # mise run build
+      # More recent extism requires a newer glibc than what 22.04 provides
+      cd plugins
+      sed -i 's|"github:extism/js-pdk" =.*|"github:extism/js-pdk" = "1.3.0"|' mise.toml
+      mise install
+      mise run build
+
+      mkdir -p             "${CRAFT_PART_INSTALL}/var/lib/immich/build/corePlugin"
+      cp -af dist          "${CRAFT_PART_INSTALL}/var/lib/immich/build/corePlugin"
+      cp -f  manifest.json "${CRAFT_PART_INSTALL}/var/lib/immich/build/corePlugin"
+      cd -
 
       # Install the immich-core manifest
       install -Dm644 "${CRAFT_PART_SRC}/plugins/manifest.json" \
         "${CRAFT_PART_INSTALL}/usr/lib/immich/build/corePlugin/manifest.json"
+    organize:
+      var/lib/immich/build/corePlugin: usr/lib/immich/build/corePlugin
     stage:
-      - -usr/lib/immich/app/server/bin
-      - -usr/lib/immich/app/server/test
+      - -include/
+      - -share/
       - -usr/lib/immich/app/server/.nvmrc
-      - -usr/lib/immich/app/server/Dockerfile
+      - -usr/lib/immich/app/server/.prettierignore
       - -usr/lib/immich/app/server/.prettierrc
+      - -usr/lib/immich/app/server/Dockerfile
+      - -usr/lib/immich/app/server/bin
       - -usr/lib/immich/app/server/nest-cli.json
       - -usr/lib/immich/app/server/pnpm-lock.yaml
-      - -usr/lib/immich/app/server/.prettierignore
+      - -usr/lib/immich/app/server/test
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libvips-cpp.so.42
+      - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libvips.so.42
 
   machine-learning:
     plugin: uv
+    # plugin: nil
     source: https://github.com/immich-app/immich
     source-depth: 1
     source-type: git
-    source-tag: v2.5.6
+    source-tag: v2.6.3
     source-subdir: machine-learning
     uv-extras: [cpu]
     build-snaps: [astral-uv]
+    build-packages: [libpython3.11-dev]
     stage-packages:
       - gunicorn:all
       - libgl1:${CRAFT_ARCH_BUILD_FOR}
       - libmimalloc2.0:${CRAFT_ARCH_BUILD_FOR}
+      - libpython3.11:${CRAFT_ARCH_BUILD_FOR}
+      - python3.11:${CRAFT_ARCH_BUILD_FOR}
+      - python3.11-minimal:${CRAFT_ARCH_BUILD_FOR}
+    build-environment:
+      - UV_PYTHON: "python3.11"
+      - PARTS_PYTHON_INTERPRETER: "python3.11"
+      - UV_PYTHON_PREFERENCE: "only-managed"
+      - UV_PYTHON_DOWNLOADS: "auto"
     override-build: |
+      # For some reason snapcraft fails to unpack stage_packages or uv cleans
+      # the venv dir. For now, switch to nil plugin and handle manually
       craftctl default
+
+      # cd machine-learning
+      # uv venv --relocatable --allow-existing --python python3.11 "${CRAFT_PART_INSTALL}"
+      # export PARTS_PYTHON_VENV_INTERPRETER="${CRAFT_PART_INSTALL}/bin/python3.11"
+      # uv sync --no-dev --no-editable --reinstall --extra cpu
+      # cd -
+
+      for pkg in "${CRAFT_PART_BUILD}/../stage_packages/"*.deb; do
+        dpkg -x "${pkg}" "${CRAFT_PART_INSTALL}"
+      done
 
       mkdir -p "${CRAFT_PART_INSTALL}/etc"
       cp -rf machine-learning/immich_ml/log_conf.json "${CRAFT_PART_INSTALL}/etc"
@@ -344,7 +376,11 @@ parts:
       craftctl default
 
       unlink "${CRAFT_STAGE}/bin/python"
-      ln -sf python3 "${CRAFT_STAGE}/bin/python"
+      unlink "${CRAFT_STAGE}/bin/python3"
+      unlink "${CRAFT_STAGE}/usr/lib/python3.11/sitecustomize.py"
+      ln -sf python "${CRAFT_STAGE}/bin/python3"
+      ln -sf python3.11 "${CRAFT_STAGE}/bin/python"
+      ln -sf ../../../etc/python3.11/sitecustomize.py "${CRAFT_STAGE}/usr/lib/python3.11/sitecustomize.py"
 
   # Generate build-lock.json
   build-lock:
@@ -396,7 +432,7 @@ parts:
     organize:
       "*": usr/bin/
     # Remove any overlapping binaries provided by our graphics snap
-    override-prime: |
+    override-prime: |-
       craftctl default
 
       find /snap/dilyn-jellyfin-ffmpeg/current/usr/lib -type f -o -type l |\
