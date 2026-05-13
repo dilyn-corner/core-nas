@@ -205,8 +205,16 @@ parts:
     # stage:
     #   - -*
 
+  python-libs:
+    plugin: nil
+    stage-packages:
+      - libpython3.11-stdlib:${CRAFT_ARCH_BUILD_FOR}
+      - python3.11:${CRAFT_ARCH_BUILD_FOR}
+    override-build: |
+      ln -sf python3.11 "${CRAFT_PART_INSTALL}/usr/bin/python3"
+
   immich:
-    after: [libvips]
+    after: [libvips, python-libs]
     plugin: nil
     source: https://github.com/immich-app/immich
     source-depth: 1
@@ -232,9 +240,11 @@ parts:
       - liborc-dev
       - libpango1.0-dev
       - libpoppler-glib-dev
+      - libpython3.11-dev
       - librsvg2-dev
       - libtiff5-dev
       - libwebp-dev
+      - python3.11-dev
       # mise packages will be available starting with resolute
       # - mise
     stage-packages:
@@ -333,55 +343,44 @@ parts:
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libvips-cpp.so.42
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libvips.so.42
 
-  machine-learning:
-    plugin: uv
-    # plugin: nil
-    source: https://github.com/immich-app/immich
-    source-depth: 1
-    source-type: git
-    source-tag: v2.6.3
-    source-subdir: machine-learning
-    uv-extras: [cpu]
-    build-snaps: [astral-uv]
-    build-packages: [libpython3.11-dev]
+  # If you specify a different python runtime version than the system one,
+  # uv will overzealously destroy ${CRAFT_PART_INSTALL} before installing the
+  # package. This means that all stage-packages in the machine-learning part get
+  # wiped out. So we'll stage them independenty.
+  # I've suggested some documentation improvements:
+  # https://github.com/canonical/craft-parts/issues/1580
+  ml-deps:
+    plugin: nil
     stage-packages:
       - gunicorn:all
       - libgl1:${CRAFT_ARCH_BUILD_FOR}
       - libmimalloc2.0:${CRAFT_ARCH_BUILD_FOR}
-      - libpython3.11:${CRAFT_ARCH_BUILD_FOR}
-      - python3.11:${CRAFT_ARCH_BUILD_FOR}
-      - python3.11-minimal:${CRAFT_ARCH_BUILD_FOR}
+      - python3-setuptools
+
+  machine-learning:
+    after: [python-libs]
+    plugin: uv
+    source: https://github.com/immich-app/immich
+    source-depth: 1
+    source-type: git
+    source-tag: v2.7.5
+    source-subdir: machine-learning
+    uv-extras: [cpu]
+    build-snaps: [astral-uv]
+    build-packages: [libpython3.11-dev, python3.11-dev]
     build-environment:
+      # Force uv to use python3.11 as python3.10 is assumed by python-related
+      # plugins on core22, core24. The python interpreter is provided by
+      # python-libs, and so we only mark python3.11 as a build-package.
       - UV_PYTHON: "python3.11"
       - PARTS_PYTHON_INTERPRETER: "python3.11"
-      - UV_PYTHON_PREFERENCE: "only-managed"
-      - UV_PYTHON_DOWNLOADS: "auto"
     override-build: |
-      # For some reason snapcraft fails to unpack stage_packages or uv cleans
-      # the venv dir. For now, switch to nil plugin and handle manually
       craftctl default
 
-      # cd machine-learning
-      # uv venv --relocatable --allow-existing --python python3.11 "${CRAFT_PART_INSTALL}"
-      # export PARTS_PYTHON_VENV_INTERPRETER="${CRAFT_PART_INSTALL}/bin/python3.11"
-      # uv sync --no-dev --no-editable --reinstall --extra cpu
-      # cd -
-
-      for pkg in "${CRAFT_PART_BUILD}/../stage_packages/"*.deb; do
-        dpkg -x "${pkg}" "${CRAFT_PART_INSTALL}"
-      done
-
-      mkdir -p "${CRAFT_PART_INSTALL}/etc"
-      cp -rf machine-learning/immich_ml/log_conf.json "${CRAFT_PART_INSTALL}/etc"
-    override-stage: |
-      craftctl default
-
-      unlink "${CRAFT_STAGE}/bin/python"
-      unlink "${CRAFT_STAGE}/bin/python3"
-      unlink "${CRAFT_STAGE}/usr/lib/python3.11/sitecustomize.py"
-      ln -sf python "${CRAFT_STAGE}/bin/python3"
-      ln -sf python3.11 "${CRAFT_STAGE}/bin/python"
-      ln -sf ../../../etc/python3.11/sitecustomize.py "${CRAFT_STAGE}/usr/lib/python3.11/sitecustomize.py"
+      # uv can be a little overzealous and link to the wrong python
+      unlink "${CRAFT_PART_INSTALL}/bin/python"
+      ln -sf python3            "${CRAFT_PART_INSTALL}/bin/python"
+      ln -sf ../usr/bin/python3 "${CRAFT_PART_INSTALL}/bin/python3"
 
   # Generate build-lock.json
   build-lock:
