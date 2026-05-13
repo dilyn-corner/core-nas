@@ -211,7 +211,7 @@ parts:
     source: https://github.com/immich-app/immich
     source-depth: 1
     source-type: git
-    source-tag: v2.6.3
+    source-tag: v2.7.5
     build-snaps: [node/22/stable]
     stage-snaps: [node/22/stable]
     build-packages:
