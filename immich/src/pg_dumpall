@@ -17,4 +17,4 @@ export LC_CTYPE="C"
 
 # We're fine with element splitting
 # shellcheck disable=2068
-exec "${SNAP}/postgresql/usr/lib/postgresql/14/bin/pg_dumpall" $@
+exec "${SNAP}/postgresql/usr/lib/postgresql/14/bin/pg_dump" $@
