@@ -159,10 +159,11 @@ apps:
       PYTHONUNBUFFERED: "1"
       PYTHONDONTWRITEBYTECODE: "1"
       TRANSFORMERS_CACHE: /tmp/cache
-      IMMICH_BUILD_DATA: ${SNAP}/usr/lib/immich/build
-      PATH: ${SNAP}/postgresql/usr/lib/postgresql/14/bin:${SNAP}/graphics/bin:${SNAP}/graphics/usr/bin:${PATH}
-      LD_LIBRARY_PATH: ${SNAP}/postgresql/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}
-      LD_PRELOAD: ${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libmimalloc.so.2
+      IMMICH_BUILD_DATA: "${SNAP}/usr/lib/immich/build"
+      PYTHONPATH: "${SNAP}/lib/python3.11/site-packages:${PYTHONPATH}"
+      PATH: "${SNAP}/postgresql/usr/lib/postgresql/14/bin:${SNAP}/graphics/bin:${SNAP}/graphics/usr/bin:${PATH}"
+      LD_LIBRARY_PATH: "${SNAP}/postgresql/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}"
+      LD_PRELOAD: "${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libmimalloc.so.2"
 
 parts:
   libvips:
@@ -220,9 +221,9 @@ parts:
       - libfftw3-dev
       - libglib2.0-dev
       - libgsf-1-dev
+      - libheif-dev
       - libimagequant-dev
       - libjpeg-turbo8-dev
-      - libheif-dev
       - liblcms2-dev
       - libmatio-dev
       - libopenexr-dev
@@ -246,7 +247,7 @@ parts:
       - COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
       - NODE_OPTIONS: --max-old-space-size=4096
       - MISE_TRUSTED_CONFIG_PATHS: ${CRAFT_PART_BUILD}/plugins/mise.toml
-      - PATH: "$HOME/.local/bin:$PATH"
+      - PATH: "${HOME}/.local/bin:${PATH}"
     override-pull: |
       craftctl default
 
