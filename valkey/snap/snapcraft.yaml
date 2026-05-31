@@ -44,7 +44,7 @@ parts:
     source: https://github.com/valkey-io/valkey
     source-depth: 1
     source-type: git
-    source-tag: 9.0.3
+    source-tag: 9.0.4
     build-packages:
       - libsystemd-dev:${CRAFT_ARCH_BUILD_FOR}
       - libssl-dev:${CRAFT_ARCH_BUILD_FOR}
@@ -66,7 +66,7 @@ parts:
       craftctl default
 
       craftctl set version="$(git describe --tags)"
-    override-prime: |
+    override-prime: |-
       craftctl default
 
       find "${CRAFT_PRIME}/usr/bin" -exec \
