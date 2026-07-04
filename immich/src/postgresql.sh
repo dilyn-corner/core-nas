@@ -20,7 +20,7 @@ createdb() {
     # TODO: more reliable way of knowing when postgres is available
     sleep 10
 
-    [ "$(snapctl get postgresql.db)" = "created" ] ||
+    [ "$(snapctl get postgresql.dbstate)" = "created" ] ||
         _setpriv psql -lqt -U postgres -h 127.0.0.1 -p 5433 | cut -d\| -f1 | grep -qw immich || {
             log "INFO" "Creating postgresql database"
             _setpriv createdb              \
@@ -61,7 +61,7 @@ EOF
             fi
         }
 
-    snapctl set postgresql.db=created
+    snapctl set postgresql.dbstate=created
     snapctl stop --disable "${SNAP_INSTANCE_NAME}.createdb"
 }
 
