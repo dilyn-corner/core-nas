@@ -1,5 +1,68 @@
-#!/bin/sh -eux
+#!/bin/sh -eu
 
-_ml="$(snapctl get ml.enabled)"
+# If snap unset is run, we should reestablish the default value.
+sh -eu "${SNAP}/usr/bin/setup.sh" defaults >/dev/null
 
-[ "$_ml" = "true" ] || snapctl stop --disable "${SNAP_INSTANCE_NAME}.ml"
+# postgresql.initialized itself may never change
+sh -eu "${SNAP}/usr/bin/setup.sh" verify
+
+_fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+## The next loops are smoke tests to ensure integrity and enforce expectations.
+## It's mostly CYA.
+
+for _key in port postgresql.port redis.port; do
+    _val="$(snapctl get "${_key}")"
+    case "${_val}" in
+        ''|*[!0-9]*) _fail "${_key} must be a port number, not '${_val}'" ;;
+    esac
+    [ "${_val}" -ge 1 ] && [ "${_val}" -le 65535 ] ||
+        _fail "${_key} must be between 1 and 65535, not ${_val}"
+done
+
+for _key in postgresql.username postgresql.dbname; do
+    _val="$(snapctl get "${_key}")"
+    case "${_val}" in
+        [a-z_]*) ;;
+        *) _fail "${_key} must start with a lowercase letter or underscore, not '${_val}'" ;;
+    esac
+    case "${_val}" in
+        *[!a-z0-9_]*) _fail "${_key} may only contain lowercase letters, digits and underscores, not '${_val}'" ;;
+    esac
+done
+
+for _key in postgresql.data location.upload location.media ml.cache; do
+    case "$(snapctl get "${_key}")" in
+        /*) ;;
+        *) _fail "${_key} must be an absolute path" ;;
+    esac
+done
+
+# These were used to create the cluster and database; changing them now would
+# point immich at a role, password, database or directory that does not exist.
+# If the user isn't using a localhost postgres database, we require that immich
+# manages the whole thing itself.
+for _key in username password dbname data; do
+    _init="$(snapctl get "postgresql.initialized.${_key}")"
+    [ -z "${_init}" ] || [ "${_init}" = "$(snapctl get "postgresql.${_key}")" ] ||
+        _fail "postgresql.${_key} cannot be changed once the database has been created"
+done
+
+# Service commands from this hook are queued until after the rest of the
+# change. The ml service's state tells whether ml.enabled actually changed, in
+# which case the server must restart to pick it up.
+_ml_state="$(snapctl services "${SNAP_INSTANCE_NAME}.ml" | awk 'NR == 2 { print $3 }')"
+_server_state="$(snapctl services "${SNAP_INSTANCE_NAME}.server" | awk 'NR == 2 { print $3 }')"
+
+if [ "$(snapctl get ml.enabled)" = "true" ]; then
+    [ "${_ml_state}" != "active" ] || exit 0
+    snapctl start --enable "${SNAP_INSTANCE_NAME}.ml"
+else
+    snapctl stop --disable "${SNAP_INSTANCE_NAME}.ml"
+    [ "${_ml_state}" = "active" ] || exit 0
+fi
+
+[ "${_server_state}" != "active" ] || snapctl restart "${SNAP_INSTANCE_NAME}.server"

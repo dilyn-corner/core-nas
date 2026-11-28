@@ -1,0 +1,5 @@
+#!/bin/sh -eux
+
+# Do nothing; we just need to guarantee default values from the gadget snap
+# are set.
+true

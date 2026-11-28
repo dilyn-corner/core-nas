@@ -99,11 +99,15 @@ layout:
 hooks:
   connect-plug-postgresql:
     plugs: &_pgplugs [network, network-bind, postgresql]
+    # PGDATA is not set here: it is the postgresql.data option, which every
+    # script reads itself.
     environment: &_pgenv
-      PGDATA: ${SNAP_COMMON}/postgresql/database
       PGPASSFILE: ${SNAP_COMMON}/postgresql/.pgpass
       PATH: ${SNAP}/postgresql/usr/lib/postgresql/14/bin:${PATH}
       LD_LIBRARY_PATH: ${SNAP}/postgresql/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}
+  post-refresh:
+    plugs: *_pgplugs
+    environment: *_pgenv
 
 apps:
   server:
@@ -113,40 +117,13 @@ apps:
     daemon: simple
     install-mode: disable
     plugs: [graphics-core22, network, network-bind, mount-observe, opengl, postgresql, removable-media]
-    # Documentation for all the supported env variables available at https://immich.app/docs/install/environment-variables
-    # Any user-configurable environment variables can be set via snap
-    # configuration and will be set to expected defaults in immich-server.sh
     environment:
-      DB_PORT: "5433"
-      DB_HOSTNAME: 127.0.0.1
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
-      DB_DATABASE_NAME: immich
-      REDIS_PORT: "6379"
-      REDIS_HOSTNAME: 127.0.0.1
       NODE_ENV: production
       IMMICH_ENV: production
       IMMICH_BUILD_DATA: ${SNAP}/usr/lib/immich/build
       PATH: ${SNAP}/postgresql/usr/lib/postgresql/14/bin:${SNAP}/graphics/bin:${SNAP}/graphics/usr/bin:${PATH}
       PERL5LIB: ${SNAP}/usr/share/perl5:${SNAP}/usr/share/perl:${PERL5LIB}
       LD_LIBRARY_PATH: ${SNAP}/postgresql/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}
-
-  postgresql:
-    command: usr/bin/postgresql.sh start
-    daemon: simple
-    install-mode: disable
-    stop-command: usr/bin/postgresql.sh stop
-    reload-command: usr/bin/postgresql.sh reload
-    plugs: *_pgplugs
-    environment: *_pgenv
-
-  createdb:
-    after: [postgresql]
-    command: usr/bin/postgresql.sh createdb
-    daemon: simple
-    install-mode: disable
-    plugs: *_pgplugs
-    environment: *_pgenv
 
   ml:
     command: usr/bin/machine-learning.sh
@@ -158,12 +135,35 @@ apps:
       NODE_ENV: production
       PYTHONUNBUFFERED: "1"
       PYTHONDONTWRITEBYTECODE: "1"
-      TRANSFORMERS_CACHE: /tmp/cache
       IMMICH_BUILD_DATA: "${SNAP}/usr/lib/immich/build"
       PYTHONPATH: "${SNAP}/lib/python3.11/site-packages:${PYTHONPATH}"
       PATH: "${SNAP}/postgresql/usr/lib/postgresql/14/bin:${SNAP}/graphics/bin:${SNAP}/graphics/usr/bin:${PATH}"
       LD_LIBRARY_PATH: "${SNAP}/postgresql/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}"
       LD_PRELOAD: "${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libmimalloc.so.2"
+
+  postgresql:
+    after: [setup]
+    command: usr/bin/postgresql.sh start
+    daemon: simple
+    stop-command: usr/bin/postgresql.sh stop
+    reload-command: usr/bin/postgresql.sh reload
+    plugs: *_pgplugs
+    environment: *_pgenv
+
+  # Sets configuration defaults and creates the database cluster if there is
+  # none. Runs before the database on install and every boot.
+  setup:
+    command: usr/bin/setup.sh run
+    daemon: oneshot
+    plugs: *_pgplugs
+    environment: *_pgenv
+
+  createdb:
+    after: [postgresql]
+    command: usr/bin/postgresql.sh createdb
+    daemon: simple
+    plugs: *_pgplugs
+    environment: *_pgenv
 
 parts:
   libvips:

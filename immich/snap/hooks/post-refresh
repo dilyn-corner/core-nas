@@ -1,0 +1,18 @@
+#!/bin/sh -eux
+
+# Earlier revisions record database creation as postgresql.db, which was a bug.
+# Replace the erroneous key with the correct one after we successfully update.
+# If a rollback occurs, we should get the original configuration values back
+# from snapd anyways so this shouldn't cause catastrophic failures.
+[ "$(snapctl get postgresql.db)" != "created" ] || snapctl set postgresql.dbstate=created
+[ -z "$(snapctl get postgresql.db)" ]           || snapctl unset postgresql.db
+
+# Revisions before the setup service left options unset and assumed defaults;
+# set them now, before services restart and read them, and record what the
+# existing cluster was created with.
+"${SNAP}/usr/bin/setup.sh" defaults
+"${SNAP}/usr/bin/setup.sh" record
+
+# With the database in place there is nothing left for the setup service to do.
+[ "$(snapctl get postgresql.dbstate)" != "created" ] ||
+  snapctl stop --disable "${SNAP_INSTANCE_NAME}.setup"
