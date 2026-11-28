@@ -1,3 +1,10 @@
 #!/bin/sh -eux
 
-exec "${SNAP}/graphics/bin/graphics-core22-provider-wrapper" "$@"
+# The provider's wrapper only exists while graphics-core22 is connected. The
+# services using this chain start by default, so without it run the command
+# as is and let it decide whether it can work without graphics.
+_wrapper="${SNAP}/graphics/bin/graphics-core22-provider-wrapper"
+if [ -x "${_wrapper}" ]; then
+    exec "${_wrapper}" "$@"
+fi
+exec "$@"

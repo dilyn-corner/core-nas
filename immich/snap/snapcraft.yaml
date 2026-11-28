@@ -109,13 +109,17 @@ hooks:
     plugs: *_pgplugs
     environment: *_pgenv
 
+# No service is install-mode: disable. Each starts by default and exits
+# cleanly while what it needs is missing, so that nothing relies on snapd
+# remembering which services a hook or service enabled: snapd forgets that on
+# every link, which leaves such services disabled after `snap revert` to the
+# oldest installed revision.
 apps:
   server:
     after: [postgresql]
     command: usr/bin/immich-server.sh
     command-chain: [usr/bin/graphics-core22-wrapper]
     daemon: simple
-    install-mode: disable
     plugs: [graphics-core22, network, network-bind, mount-observe, opengl, postgresql, removable-media]
     environment:
       NODE_ENV: production
@@ -129,7 +133,6 @@ apps:
     command: usr/bin/machine-learning.sh
     command-chain: [usr/bin/graphics-core22-wrapper]
     daemon: simple
-    install-mode: disable
     plugs: [network, network-bind]
     environment:
       NODE_ENV: production

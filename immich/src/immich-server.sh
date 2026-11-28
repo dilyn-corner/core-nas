@@ -2,6 +2,18 @@
 # We'll capture empty values on the way, don't worry.
 # shellcheck disable=2155
 
+# Immich requires at least a backing database; if one hasn't been made, exit.
+[ "$(snapctl get postgresql.dbstate)" = "created" ] || {
+    echo "INFO: the database has not been created yet; not starting immich"
+    exit 0
+}
+
+# In general, we should anticipate the graphics stack to be connected.
+snapctl is-connected graphics-core22 || {
+    echo "INFO: graphics-core22 is not connected; not starting immich"
+    exit 0
+}
+
 # Every option here is set (to a default, if nothing else) by the setup service
 # and the post-refresh and configure hooks; see setup.sh for the defaults.
 # Documentation for the variables immich reads is at
