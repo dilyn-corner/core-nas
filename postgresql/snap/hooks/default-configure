@@ -1,0 +1,36 @@
+#!/bin/sh -eux
+
+_setpriv() {
+    setpriv --clear-groups --reuid _daemon_ --regid _daemon_ -- "$@"
+}
+
+# The cluster trusts local connections (see pg_hba.conf), so the password only
+# matters to clients that are made to use password authentication.
+_pwfile="$(_setpriv mktemp)"
+
+# Keep things quiet
+{ set +x; } 2>/dev/null
+_pw="$(snapctl get dbpass)"
+
+# This is a bit of security theater; dbpass' value is stored in plaintext in
+# several locations if you're setting it via snap configuration, so there's
+# no really strong way of keeping it secret if someone has access to the disk
+# at runtime.
+# At the very least, this is cute. :)
+# We pipe into setpriv to write to the file as _daemon_; setpriv requires a
+# shell, so we actually spawn a shell. the trailing sh "${_pwfile}" acts as $0
+# for the spawned shell, so this is just a fancy method for writing to a file as
+# a specific user.
+# The alternative is `tee` && `chown`, but I like cleverness.
+# shellcheck disable=2016
+printf '%s\n' "${_pw:-postgres}" | _setpriv sh -c 'cat > "$1"' sh "${_pwfile}"
+set -x
+
+# Create a cluster so that postgres is available immediately.
+_setpriv initdb                        \
+    --pgdata="${SNAP_COMMON}/database" \
+    --username=postgres                \
+    --pwfile="${_pwfile}"              \
+    --no-instructions
+
+_setpriv rm -f "${_pwfile}"

@@ -39,8 +39,10 @@ architectures:
 lint:
   ignore: [library]
 
-# pgdg ships a pgvector deb but we still want Ubuntu archive's postgresql, need to be careful
-# We'd leverage the priority field, but that breaks apt's ability to fetch the pgvector package
+# PostgreSQL itself should come from pgdg, not the Ubuntu archive: pgdg's
+# pgvector depends on its own newer postgresql-14 builds, so deferring to the
+# archive's postgresql-14 leaves pgvector potentially uninstallable.
+# pgvector itself only comes from pgdg.
 package-repositories:
   - type: apt
     url: https://apt.postgresql.org/pub/repos/apt
@@ -48,7 +50,6 @@ package-repositories:
     components: [main]
     key-id: B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
     architectures: [$CRAFT_ARCH_BUILD_FOR]
-    priority: defer
 
 # postgres hates to run with root permissions and this is a workaround to allow
 # a snap to drop privileges to some non-root user.
@@ -61,6 +62,7 @@ system-usernames:
 # bundling any of postgresql. This allows multiple snaps to use the postgresql
 # snap however they see fit, without duplicating postgresql files on the device
 # (by bundling postgresql with every snap)
+# TODO: future releases should attach a version to the content type.
 slots:
   postgresql:
     interface: content
@@ -74,6 +76,9 @@ hooks:
       PATH: "${SNAP}/usr/lib/postgresql/14/bin:${PATH}"
       LD_LIBRARY_PATH: "${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}"
       PERL5LIB: "${PERL5LIB}:${SNAP}/usr/share/perl5:${SNAP}/usr/share/perl"
+  default-configure:
+    plugs: *_plugs
+    environment: *_env
 
 apps:
   # This service manages postgres operations.
@@ -97,7 +102,7 @@ apps:
     command: psql-wrapper
     plugs: *_plugs
     environment:
-      <<: *_env
+      !!merge <<: *_env
       PSQLRC: $SNAP_COMMON/.psqlrc
 
 parts:
