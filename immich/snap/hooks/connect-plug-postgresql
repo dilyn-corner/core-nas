@@ -11,7 +11,7 @@ snapctl set-health okay
 if [ "$(snapctl get postgresql.dbstate)" = "created" ]; then
     # A reconnect. postgresql may have exited waiting for the provider, or be
     # running binaries from a provider revision that is gone.
-    if "${SNAP}/usr/bin/setup.sh" local_database; then
+    if "${SNAP}/usr/bin/postgresql.sh" local_database; then
         snapctl restart "${SNAP_INSTANCE_NAME}.postgresql"
     fi
 else

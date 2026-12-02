@@ -7,8 +7,8 @@
 [ "$(snapctl get postgresql.db)" != "created" ] || snapctl set postgresql.dbstate=created
 [ -z "$(snapctl get postgresql.db)" ]           || snapctl unset postgresql.db
 
-# Revisions before the setup service left options unset and assumed defaults;
+# Earlier revisions left options unset and assumed defaults;
 # set them now, before services restart and read them, and record what the
 # existing cluster was created with.
 "${SNAP}/usr/bin/defaults.sh"
-"${SNAP}/usr/bin/setup.sh" record
+"${SNAP}/usr/bin/postgresql.sh" record

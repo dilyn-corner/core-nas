@@ -1,4 +1,14 @@
 #!/bin/sh -eux
+# Everything about the bundled PostgreSQL cluster:
+#
+#   postgresql.sh init             create the cluster if there is none, and
+#                                  record the options it was created with
+#   postgresql.sh record           just the recording, for existing clusters
+#   postgresql.sh local_database   whether postgresql.hostname is this cluster
+#   postgresql.sh createdb         create immich's database in it
+#   postgresql.sh start|stop|reload
+#
+# Options are set before any of this runs; see defaults.sh.
 
 _setpriv() {
     setpriv --clear-groups --reuid _daemon_ --regid _daemon_ -- "$@"
@@ -16,6 +26,108 @@ PGDATA="$(snapctl get postgresql.data)"
 
 : "${_host:?}" "${_port:?}" "${_user:?}" "${_dbname:?}" "${PGDATA:?}"
 export PGDATA
+
+# Identify the version of the cluster.
+cluster_major() {
+    _setpriv test -e "${PGDATA}/PG_VERSION" || return 0
+    _setpriv cat "${PGDATA}/PG_VERSION"
+}
+
+# Whether postgresql.hostname is the bundled cluster
+local_database() {
+    case "${_host}" in
+        127.0.0.1|localhost|::1) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Tracing is turned off wherever an option's value could be printed, since
+# options include the database password and service output goes to the journal.
+# _loud restores whatever tracing was before _quiet.
+_quiet() {
+    case "$-" in *x*) _tracing=1 ;; *) _tracing= ;; esac
+    { set +x; } 2>/dev/null
+}
+_loud() { [ -z "${_tracing}" ] || set -x; }
+
+# postgresql.{username,password,dbname,data} only take effect when the cluster
+# and database are created. Record what they were then under
+# postgresql.initialized; the configure hook refuses to change them, or the
+# record, afterwards.
+record() {
+    [ -n "$(cluster_major)" ] || return 0
+
+    _quiet
+    for _key in username password dbname data; do
+        [ -z "$(snapctl get "postgresql.initialized.${_key}")" ] || continue
+        snapctl set "postgresql.initialized.${_key}=$(snapctl get "postgresql.${_key}")"
+        log "INFO" "Recorded postgresql.${_key} for the existing cluster"
+    done
+    _loud
+}
+
+# Write the password postgres was initialized with for libpq to find. ':' and
+# '\' must be escaped in .pgpass.
+_write_pgpass() {
+    _quiet
+    _escaped="$(snapctl get postgresql.password | sed 's/[\\:]/\\&/g')"
+    # shellcheck disable=2016
+    _setpriv sh -c 'umask 077; printf "*:*:*:*:%s\n" "$1" > "$2"' sh "${_escaped}" "${PGPASSFILE}"
+    _loud
+}
+
+init() {
+    # initdb comes from the provider. Without it, wait: connect-plug-postgresql
+    # starts this again once the provider is connected.
+    snapctl is-connected postgresql || {
+        log "INFO" "postgresql interface not connected; waiting for dilyn-postgresql"
+        snapctl set-health --code=postgresql-missing waiting "Waiting for dilyn-postgresql to provide PostgreSQL 14"
+        exit 0
+    }
+
+    local_database || {
+        log "INFO" "postgresql.hostname is ${_host}; not creating a local cluster"
+        snapctl set-health okay
+        return 0
+    }
+
+    # SNAP_COMMON is root's; everything under postgresql/ is _daemon_'s, and
+    # the AppArmor profile denies root the capabilities to work in it.
+    mkdir -p "${SNAP_COMMON}/postgresql"
+    chown _daemon_:_daemon_ "${SNAP_COMMON}/postgresql"
+    _write_pgpass
+
+    if [ -z "$(cluster_major)" ]; then
+        # PGDATA's parent may be _daemon_'s (the default) or root's
+        _setpriv mkdir -p "${PGDATA}" 2>/dev/null || {
+            mkdir -p "${PGDATA}"
+            chown _daemon_:_daemon_ "${PGDATA}"
+        }
+        _setpriv chmod 0700 "${PGDATA}"
+
+        _pwfile="$(_setpriv mktemp)"
+        _quiet
+        # shellcheck disable=2016
+        snapctl get postgresql.password | _setpriv sh -c 'cat > "$1"' sh "${_pwfile}"
+        _loud
+        _setpriv initdb               \
+            --auth=md5                \
+            --pgdata="${PGDATA}"      \
+            --pwfile="${_pwfile}"     \
+            --username="${_user}"     \
+            --no-instructions
+        _setpriv rm -f "${_pwfile}"
+
+        # Load the vector extensions immich needs
+        _setpriv sed -i "s|^#shared_preload_libraries.*|shared_preload_libraries = 'vector, vchord'|" \
+            "${PGDATA}/postgresql.conf"
+
+        log "INFO" "Created a PostgreSQL $(cluster_major) cluster in ${PGDATA}"
+    fi
+
+    record
+    snapctl set-health okay
+}
 
 # Services must not start, stop or disable services with snapctl: from a
 # service that conflicts with any change in progress for this snap, such as
@@ -77,7 +189,7 @@ start() {
 
     # The bundled cluster only ever listens locally. If immich uses a database
     # elsewhere, there is nothing to run.
-    "${SNAP}/usr/bin/setup.sh" local_database || {
+    local_database || {
         log "INFO" "postgresql.hostname is ${_host}; not running a local cluster"
         exit 0
     }

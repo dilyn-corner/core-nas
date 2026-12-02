@@ -153,10 +153,11 @@ apps:
     plugs: *_pgplugs
     environment: *_pgenv
 
-  # Sets configuration defaults and creates the database cluster if there is
-  # none. Runs before the database on install and every boot.
+  # Creates the database cluster if there is none. Runs before the database on
+  # install and every boot. The name predates postgresql.sh init; renaming a
+  # service across a refresh is not worth it.
   setup:
-    command: usr/bin/setup.sh run
+    command: usr/bin/postgresql.sh init
     daemon: oneshot
     plugs: *_pgplugs
     environment: *_pgenv
