@@ -4,3 +4,8 @@
 # after: fill in every option the gadget did not set, so that they find them.
 # This must not start or stop services; see snapcraft.yaml.
 "${SNAP}/usr/bin/defaults.sh"
+
+# On a store install the provider is connected by now, so create the cluster
+# with the options just set. Otherwise connect-plug-postgresql does it once the
+# provider arrives.
+"${SNAP}/usr/bin/postgresql.sh" init

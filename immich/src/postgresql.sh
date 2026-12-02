@@ -3,6 +3,8 @@
 #
 #   postgresql.sh init             create the cluster if there is none, and
 #                                  record the options it was created with
+#                                  (from default-configure and
+#                                  connect-plug-postgresql)
 #   postgresql.sh record           just the recording, for existing clusters
 #   postgresql.sh local_database   whether postgresql.hostname is this cluster
 #   postgresql.sh createdb         create immich's database in it
@@ -78,7 +80,7 @@ _write_pgpass() {
 
 init() {
     # initdb comes from the provider. Without it, wait: connect-plug-postgresql
-    # starts this again once the provider is connected.
+    # runs this again once the provider is connected.
     snapctl is-connected postgresql || {
         log "INFO" "postgresql interface not connected; waiting for dilyn-postgresql"
         snapctl set-health --code=postgresql-missing waiting "Waiting for dilyn-postgresql to provide PostgreSQL 14"

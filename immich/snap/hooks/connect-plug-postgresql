@@ -4,8 +4,8 @@
 snapctl set-health okay
 
 # On first install this runs during auto-connect, before gadget defaults are
-# applied and before any option is set: the setup, postgresql and createdb
-# services create and start the database later, so there is nothing to do yet.
+# applied and before any option is set: default-configure creates the cluster
+# later, so there is nothing to do yet.
 [ -n "$(snapctl get postgresql.data)" ] || exit 0
 
 if [ "$(snapctl get postgresql.dbstate)" = "created" ]; then
@@ -15,9 +15,9 @@ if [ "$(snapctl get postgresql.dbstate)" = "created" ]; then
         snapctl restart "${SNAP_INSTANCE_NAME}.postgresql"
     fi
 else
-    # Setup ran while the provider was missing and is still waiting for it.
-    # Ordering in snapcraft.yaml starts these one after the other.
-    snapctl restart "${SNAP_INSTANCE_NAME}.setup"
+    # The provider arrived after install: create the cluster now, then start
+    # the database and server. Ordering in snapcraft.yaml sequences them.
+    "${SNAP}/usr/bin/postgresql.sh" init
     snapctl start --enable "${SNAP_INSTANCE_NAME}.postgresql" \
         "${SNAP_INSTANCE_NAME}.createdb" "${SNAP_INSTANCE_NAME}.server"
 fi
