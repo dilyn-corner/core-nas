@@ -10,5 +10,5 @@
 # Revisions before the setup service left options unset and assumed defaults;
 # set them now, before services restart and read them, and record what the
 # existing cluster was created with.
-"${SNAP}/usr/bin/setup.sh" defaults
+"${SNAP}/usr/bin/defaults.sh"
 "${SNAP}/usr/bin/setup.sh" record

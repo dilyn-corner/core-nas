@@ -1,7 +1,7 @@
 #!/bin/sh -eu
 
 # If snap unset is run, we should reestablish the default value.
-sh -eu "${SNAP}/usr/bin/setup.sh" defaults >/dev/null
+"${SNAP}/usr/bin/defaults.sh" >/dev/null
 
 # postgresql.initialized itself may never change
 sh -eu "${SNAP}/usr/bin/setup.sh" verify

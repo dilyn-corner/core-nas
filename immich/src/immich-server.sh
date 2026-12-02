@@ -14,8 +14,7 @@ snapctl is-connected graphics-core22 || {
     exit 0
 }
 
-# Every option here is set (to a default, if nothing else) by the setup service
-# and the post-refresh and configure hooks; see setup.sh for the defaults.
+# Every option here is set, to a default if nothing else; see defaults.sh.
 # Documentation for the variables immich reads is at
 # https://immich.app/docs/install/environment-variables
 

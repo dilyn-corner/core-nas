@@ -47,7 +47,7 @@ possible to use this snap with a host-installed postgresql however.
 The web UI will be available at the default Immich address <http://localhost:3001>.
 
 There are many configuration options for this snap. Every option is set to its
-default the first time the snap runs (see [setup.sh](src/setup.sh)), so `snap
+default the first time the snap runs (see [defaults.sh](src/defaults.sh)), so `snap
 get dilyn-immich` shows the current configuration.
 
 | Option                | Default                              | Notes |

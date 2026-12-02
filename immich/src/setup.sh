@@ -1,15 +1,11 @@
 #!/bin/sh -eux
-# Configuration defaults and one-time database setup.
+# One-time database setup.
 #
-#   setup.sh defaults  set every unset option to its default
 #   setup.sh record    remember the options an existing cluster was created with
 #   setup.sh verify    fail if what was recorded has been changed
-#   setup.sh run       set defaults, create the cluster, then record settings
+#   setup.sh run       create the cluster, then record settings
 #
-# This is the only place defaults are defined. Everything else reads options
-# with snapctl and expects them to be set, which this guarantees for all paths:
-# the setup service runs before the database services start (on install, on
-# every boot), and the post-refresh and configure hooks call `defaults` too.
+# Options are set before this runs; see defaults.sh.
 #
 # postgresql.{username,password,dbname,data} only take effect when the
 # cluster and database are created. What they were then is recorded under
@@ -42,39 +38,6 @@ _quiet() {
     { set +x; } 2>/dev/null
 }
 _loud() { [ -z "${_tracing}" ] || set -x; }
-
-_default() {
-    _quiet
-    [ -n "$(snapctl get "$1")" ] || {
-        snapctl set "$1=$2"
-        log "INFO" "Set $1 to its default"
-    }
-    _loud
-}
-
-defaults() {
-    # immich
-    _default host                0.0.0.0
-    _default port                3001
-    _default location.upload     "${SNAP_COMMON}/upload"
-    _default location.media      "${SNAP_COMMON}/media"
-
-    # machine learning
-    _default ml.enabled          false
-    _default ml.cache            "${SNAP_COMMON}/cache"
-
-    # valkey
-    _default redis.hostname      127.0.0.1
-    _default redis.port          6379
-
-    # postgresql
-    _default postgresql.hostname 127.0.0.1
-    _default postgresql.port     5433
-    _default postgresql.username postgres
-    _default postgresql.password postgres
-    _default postgresql.dbname   immich
-    _default postgresql.data     "${SNAP_COMMON}/postgresql/database"
-}
 
 record() {
     PGDATA="$(snapctl get postgresql.data)"
@@ -129,10 +92,6 @@ _write_pgpass() {
 }
 
 run() {
-    # Before anything that needs the provider, so that options are set even
-    # while waiting for it
-    defaults
-
     # initdb comes from the provider. Without it, wait: connect-plug-postgresql
     # starts this again once the provider is connected.
     snapctl is-connected postgresql || {

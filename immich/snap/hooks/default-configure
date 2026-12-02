@@ -1,5 +1,6 @@
 #!/bin/sh -eux
 
-# Do nothing; we just need to guarantee default values from the gadget snap
-# are set.
-true
+# Gadget defaults are applied just before this runs, and services start just
+# after: fill in every option the gadget did not set, so that they find them.
+# This must not start or stop services; see snapcraft.yaml.
+"${SNAP}/usr/bin/defaults.sh"
