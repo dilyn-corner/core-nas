@@ -12,7 +12,3 @@
 # existing cluster was created with.
 "${SNAP}/usr/bin/setup.sh" defaults
 "${SNAP}/usr/bin/setup.sh" record
-
-# With the database in place there is nothing left for the setup service to do.
-[ "$(snapctl get postgresql.dbstate)" != "created" ] ||
-  snapctl stop --disable "${SNAP_INSTANCE_NAME}.setup"

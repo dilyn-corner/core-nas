@@ -116,7 +116,7 @@ hooks:
 # oldest installed revision.
 apps:
   server:
-    after: [postgresql]
+    after: [postgresql, createdb]
     command: usr/bin/immich-server.sh
     command-chain: [usr/bin/graphics-core22-wrapper]
     daemon: simple
@@ -161,10 +161,13 @@ apps:
     plugs: *_pgplugs
     environment: *_pgenv
 
+  # A oneshot, so that server, ordered after it, only starts once the
+  # database exists; nothing has to start server from here. Once the database
+  # exists this exits straight away.
   createdb:
     after: [postgresql]
     command: usr/bin/postgresql.sh createdb
-    daemon: simple
+    daemon: oneshot
     plugs: *_pgplugs
     environment: *_pgenv
 

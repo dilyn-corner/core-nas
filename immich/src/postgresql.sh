@@ -17,17 +17,12 @@ PGDATA="$(snapctl get postgresql.data)"
 : "${_host:?}" "${_port:?}" "${_user:?}" "${_dbname:?}" "${PGDATA:?}"
 export PGDATA
 
-# snapctl from a service conflicts with any change in progress for this snap,
-# such as the install that started it; retry until that change is done.
-_snapctl() {
-    for _ in $(seq 60); do
-        snapctl "$@" && return 0
-        sleep 2
-    done
-    snapctl "$@"
-}
-
+# Services must not start, stop or disable services with snapctl: from a
+# service that conflicts with any change in progress for this snap, such as
+# the install that started it. Ordering in snapcraft.yaml does that job.
 createdb() {
+    [ "$(snapctl get postgresql.dbstate)" != "created" ] || exit 0
+
     # psql and createdb come from the provider; connect-plug-postgresql starts
     # this again once it is connected
     snapctl is-connected postgresql || {
@@ -41,43 +36,33 @@ createdb() {
         sleep 1
     done
 
-    [ "$(snapctl get postgresql.dbstate)" = "created" ] ||
-        _setpriv psql -lqt -U "${_user}" -h "${_host}" -p "${_port}" |
-            cut -d\| -f1 | tr -d ' ' | grep -qxF "${_dbname}" || {
-            log "INFO" "Creating postgresql database ${_dbname}"
-            _setpriv createdb              \
-                --no-password              \
-                --host="${_host}"          \
-                --port="${_port}"          \
-                --username="${_user}"      \
-                "${_dbname}"
+    _setpriv psql -lqt -U "${_user}" -h "${_host}" -p "${_port}" |
+        cut -d\| -f1 | tr -d ' ' | grep -qxF "${_dbname}" || {
+        log "INFO" "Creating postgresql database ${_dbname}"
+        _setpriv createdb              \
+            --no-password              \
+            --host="${_host}"          \
+            --port="${_port}"          \
+            --username="${_user}"      \
+            "${_dbname}"
 
-            # We need the extension control file but that's not in the normal search path
-            # and not modifiable until postgresql 18:
-            # https://github.com/postgres/postgres/commit/4f7f7b0375854e2f89876473405a8f21c95012af
-            # Thus, pgvecto.rs and vchord must be provided by the postgres snap.
-            # shared_preload_libraries is set before postgres first starts, so
-            # no restart is needed.
-            _setpriv psql                                              \
-                --no-password                                          \
-                -h "${_host}"                                          \
-                -p "${_port}"                                          \
-                -U "${_user}"                                          \
-                -d "${_dbname}"                                        \
-                -c "CREATE EXTENSION IF NOT EXISTS vchord CASCADE"     \
-                -c "CREATE EXTENSION IF NOT EXISTS earthdistance CASCADE"
-
-            # If graphics-core22 isn't connected immich may struggle
-            if snapctl is-connected graphics-core22; then
-                # Start immich
-                _snapctl start --enable "${SNAP_INSTANCE_NAME}.server"
-            fi
-        }
+        # We need the extension control file but that's not in the normal search path
+        # and not modifiable until postgresql 18:
+        # https://github.com/postgres/postgres/commit/4f7f7b0375854e2f89876473405a8f21c95012af
+        # Thus, pgvecto.rs and vchord must be provided by the postgres snap.
+        # shared_preload_libraries is set before postgres first starts, so
+        # no restart is needed.
+        _setpriv psql                                              \
+            --no-password                                          \
+            -h "${_host}"                                          \
+            -p "${_port}"                                          \
+            -U "${_user}"                                          \
+            -d "${_dbname}"                                        \
+            -c "CREATE EXTENSION IF NOT EXISTS vchord CASCADE"     \
+            -c "CREATE EXTENSION IF NOT EXISTS earthdistance CASCADE"
+    }
 
     snapctl set postgresql.dbstate=created
-
-    # Initialization work is done
-    _snapctl stop --disable "${SNAP_INSTANCE_NAME}.setup" "${SNAP_INSTANCE_NAME}.createdb"
 }
 
 start() {
