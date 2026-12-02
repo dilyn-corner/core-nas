@@ -3,13 +3,29 @@
 # If snap unset is run, we should reestablish the default value.
 "${SNAP}/usr/bin/defaults.sh" >/dev/null
 
-# postgresql.initialized itself may never change
-sh -eu "${SNAP}/usr/bin/setup.sh" verify
-
 _fail() {
     echo "$1" >&2
     exit 1
 }
+
+# postgresql.initialized records how the cluster and database were created, so
+# it may never change. This hook cannot see an option's previous value, so a
+# digest of the record is kept where only root can reach it: written the first
+# time there is a record, and compared on every run after that. The digest's
+# presence decides, so unsetting part of the record is caught too.
+_digest="${SNAP_COMMON}/.postgresql-initialized"
+_fingerprint() {
+    for _key in username password dbname data; do
+        printf '%s\n' "$(snapctl get "postgresql.initialized.${_key}")"
+    done | sha256sum | cut -d' ' -f1
+}
+if [ -e "${_digest}" ]; then
+    [ "$(_fingerprint)" = "$(cat "${_digest}")" ] ||
+        _fail "postgresql.initialized records how the database was created and cannot be changed.
+If you did not try to change it, this snap's configuration may have been tampered with."
+elif [ -n "$(snapctl get postgresql.initialized)" ]; then
+    (umask 077; _fingerprint > "${_digest}")
+fi
 
 ## The next loops are smoke tests to ensure integrity and enforce expectations.
 ## It's mostly CYA.

@@ -2,17 +2,14 @@
 # One-time database setup.
 #
 #   setup.sh record    remember the options an existing cluster was created with
-#   setup.sh verify    fail if what was recorded has been changed
 #   setup.sh run       create the cluster, then record settings
 #
 # Options are set before this runs; see defaults.sh.
 #
 # postgresql.{username,password,dbname,data} only take effect when the
 # cluster and database are created. What they were then is recorded under
-# postgresql.initialized, and the configure hook refuses to change them later.
-# Those records are facts about the cluster, so they must never change either;
-# since configure cannot see an option's previous value, a digest of them is
-# kept to tell what they should be set to.
+# postgresql.initialized; the configure hook refuses to change them, or the
+# record, afterwards.
 
 _setpriv() {
     setpriv --clear-groups --reuid _daemon_ --regid _daemon_ -- "$@"
@@ -27,8 +24,6 @@ cluster_major() {
     _setpriv test -e "${PGDATA}/PG_VERSION" || return 0
     _setpriv cat "${PGDATA}/PG_VERSION"
 }
-
-FINGERPRINT="${SNAP_COMMON}/.postgresql-initialized"
 
 # Tracing is turned off wherever an option's value could be printed, since
 # options include the database password and service output goes to the journal.
@@ -50,26 +45,6 @@ record() {
         snapctl set "postgresql.initialized.${_key}=$(snapctl get "postgresql.${_key}")"
         log "INFO" "Recorded postgresql.${_key} for the existing cluster"
     done
-    # Revisions that recorded these before the digest existed adopt them as
-    # they are
-    [ -e "${FINGERPRINT}" ] || (umask 077; _fingerprint > "${FINGERPRINT}")
-    _loud
-}
-
-_fingerprint() {
-    for _key in username password dbname data; do
-        printf '%s\n' "$(snapctl get "postgresql.initialized.${_key}")"
-    done | sha256sum | cut -d' ' -f1
-}
-
-verify() {
-    _quiet
-    [ -e "${FINGERPRINT}" ] || return 0
-    [ "$(_fingerprint)" = "$(cat "${FINGERPRINT}")" ] || {
-        echo "postgresql.initialized records how the database was created and cannot be changed." >&2
-        echo "If you did not try to change it, this snap's configuration may have been tampered with." >&2
-        exit 1
-    }
     _loud
 }
 
