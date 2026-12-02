@@ -75,6 +75,10 @@ were set to is kept under `postgresql.initialized`, which cannot be changed
 either; an attempt to is refused with a warning that the configuration may have
 been tampered with.
 
+A custom `postgresql.data` must be a directory the snap can create as its
+`_daemon_` user: its parent must exist and be writable by `_daemon_`, as the
+default location's is.
+
 `ml.enabled` takes effect immediately. Other changes take effect when the
 relevant service restarts, e.g. `snap restart dilyn-immich`.
 

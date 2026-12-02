@@ -98,13 +98,8 @@ init() {
     _write_pgpass
 
     if [ -z "$(cluster_major)" ]; then
-        # PGDATA's parent may be _daemon_'s (the default) or root's
-        _setpriv mkdir -p "${PGDATA}" 2>/dev/null || {
-            mkdir -p "${PGDATA}"
-            chown _daemon_:_daemon_ "${PGDATA}"
-        }
-        _setpriv chmod 0700 "${PGDATA}"
-
+        # initdb creates PGDATA itself, mode 0700, so its parent must be
+        # writable by _daemon_; the default, under postgresql/, is.
         _pwfile="$(_setpriv mktemp)"
         _quiet
         # shellcheck disable=2016
