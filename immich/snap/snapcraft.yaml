@@ -108,8 +108,6 @@ hooks:
   post-refresh:
     plugs: *_pgplugs
     environment: *_pgenv
-  # Applies gadget defaults before services start (snapd does so whenever this
-  # hook exists), then creates the cluster; see the hook.
   default-configure:
     plugs: *_pgplugs
     environment: *_pgenv
@@ -149,8 +147,6 @@ apps:
       LD_LIBRARY_PATH: "${SNAP}/postgresql/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}"
       LD_PRELOAD: "${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libmimalloc.so.2"
 
-  # The cluster is created by default-configure or connect-plug-postgresql,
-  # before this starts; see those hooks.
   postgresql:
     command: usr/bin/postgresql.sh start
     daemon: simple
@@ -159,9 +155,6 @@ apps:
     plugs: *_pgplugs
     environment: *_pgenv
 
-  # A oneshot, so that server, ordered after it, only starts once the
-  # database exists; nothing has to start server from here. Once the database
-  # exists this exits straight away.
   createdb:
     after: [postgresql]
     command: usr/bin/postgresql.sh createdb
