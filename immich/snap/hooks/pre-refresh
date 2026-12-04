@@ -1,0 +1,8 @@
+#!/bin/sh -eux
+
+# Never refresh in the middle of the PostgreSQL 18 upgrade: stopping its
+# services would interrupt it. Failing here keeps this revision until it is done.
+if [ "$(snapctl services "${SNAP_INSTANCE_NAME}.migrate" | awk 'NR == 2 { print $3 }')" = "active" ]; then
+    echo "ERROR: the database is being upgraded to PostgreSQL 18; try again when it is done" >&2
+    exit 1
+fi

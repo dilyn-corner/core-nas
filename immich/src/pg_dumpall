@@ -1,20 +1,22 @@
 #!/bin/sh -ex
-# Provide our own pg_dumpall
-
-# Environment variables from env aren't available
+# immich runs ${SNAP}/usr/bin/pg_dumpall and pg_dump (a link to this) for its
+# database backups, without the snap's environment.
 export SNAP=/snap/dilyn-immich/current
 export SNAP_COMMON=/var/snap/dilyn-immich/common
 
-# _arch modified at build-time
-export LD_LIBRARY_PATH="${SNAP}/postgresql/usr/lib/_arch:${LD_LIBRARY_PATH}"
-export PATH="${SNAP}/postgresql/usr/lib/postgresql/14/bin:${PATH}"
-# TBD user-changeable
-# _pgdata="$(snapctl get postgresql.pgdata)"
-export PGDATA="${SNAP_COMMON}/postgresql/database"
+# A newer pg_dump can dump older servers, so use PostgreSQL 18's from the pg18
+# component when it is installed, before and after the upgrade alike, and the
+# provider's 14 otherwise.
+_pg18="/snap/dilyn-immich/components/$(readlink "${SNAP}")/pg18"
+if [ -x "${_pg18}/usr/lib/postgresql/18/bin/pg_dump" ]; then
+    export LD_LIBRARY_PATH="${_pg18}/usr/lib/_arch${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    _bin="${_pg18}/usr/lib/postgresql/18/bin"
+else
+    export LD_LIBRARY_PATH="${SNAP}/postgresql/usr/lib/_arch${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    _bin="${SNAP}/postgresql/usr/lib/postgresql/14/bin"
+fi
 
 export LC_ALL="C"
 export LC_CTYPE="C"
 
-# We're fine with element splitting
-# shellcheck disable=2068
-exec "${SNAP}/postgresql/usr/lib/postgresql/14/bin/pg_dump" $@
+exec "${_bin}/pg_dump" "$@"

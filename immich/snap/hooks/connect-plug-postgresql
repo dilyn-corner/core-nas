@@ -19,5 +19,6 @@ else
     # the database and server. Ordering in snapcraft.yaml sequences them.
     "${SNAP}/usr/bin/postgresql.sh" init
     snapctl start --enable "${SNAP_INSTANCE_NAME}.postgresql" \
-        "${SNAP_INSTANCE_NAME}.createdb" "${SNAP_INSTANCE_NAME}.server"
+        "${SNAP_INSTANCE_NAME}.createdb" "${SNAP_INSTANCE_NAME}.server" \
+        "${SNAP_INSTANCE_NAME}.migrate"
 fi

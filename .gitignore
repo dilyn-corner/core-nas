@@ -3,4 +3,5 @@ prime/
 stage/
 squashfs-root/
 
+*.comp
 *.snap

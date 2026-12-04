@@ -9,22 +9,23 @@ _fail() {
 }
 
 # postgresql.initialized records how the cluster and database were created, so
-# it may never change. This hook cannot see an option's previous value, so a
-# digest of the record is kept where only root can reach it: written the first
-# time there is a record, and compared on every run after that. The digest's
-# presence decides, so unsetting part of the record is caught too.
-_digest="${SNAP_COMMON}/.postgresql-initialized"
-_fingerprint() {
-    for _key in username password dbname data; do
-        printf '%s\n' "$(snapctl get "postgresql.initialized.${_key}")"
-    done | sha256sum | cut -d' ' -f1
-}
-if [ -e "${_digest}" ]; then
-    [ "$(_fingerprint)" = "$(cat "${_digest}")" ] ||
-        _fail "postgresql.initialized records how the database was created and cannot be changed.
+# it may only be what this snap itself recorded. This hook cannot see an
+# option's previous value, so a digest of the record is kept where only root
+# can reach it; see remember in postgresql.sh. Once there is one, any other
+# record is refused, including a partly unset one.
+_digest="${SNAP_DATA}/.postgresql-initialized"
+_legacy="${SNAP_COMMON}/.postgresql-initialized"
+_tampered="postgresql.initialized records how the database was created and cannot be changed.
 If you did not try to change it, this snap's configuration may have been tampered with."
+_fp="$(sh -eu "${SNAP}/usr/bin/postgresql.sh" fingerprint)"
+if [ -e "${_digest}" ]; then
+    [ "${_fp}" = "$(cat "${_digest}")" ] || _fail "${_tampered}"
+elif [ -e "${_legacy}" ]; then
+    # First run since an epoch 0 revision, which kept its digest there
+    [ "${_fp}" = "$(cat "${_legacy}")" ] || _fail "${_tampered}"
+    sh -eu "${SNAP}/usr/bin/postgresql.sh" remember
 elif [ -n "$(snapctl get postgresql.initialized)" ]; then
-    (umask 077; _fingerprint > "${_digest}")
+    sh -eu "${SNAP}/usr/bin/postgresql.sh" remember
 fi
 
 ## The next loops are smoke tests to ensure integrity and enforce expectations.
