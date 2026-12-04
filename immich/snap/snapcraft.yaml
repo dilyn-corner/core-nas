@@ -102,7 +102,6 @@ hooks:
     # PGDATA is not set here: it is the postgresql.data option, which every
     # script reads itself.
     environment: &_pgenv
-      PGPASSFILE: ${SNAP_COMMON}/postgresql/.pgpass
       PATH: ${SNAP}/postgresql/usr/lib/postgresql/14/bin:${PATH}
       LD_LIBRARY_PATH: ${SNAP}/postgresql/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}
   post-refresh:

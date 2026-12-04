@@ -37,3 +37,12 @@ if [ -z "$(snapctl get postgresql.initialized)" ] &&
 fi
 
 "${SNAP}/usr/bin/postgresql.sh" record
+
+# Earlier revisions kept the password in .pgpass and created logs/, history/
+# and a nested postgresql/, none of which this revision uses. rmdir leaves a
+# directory that is not empty. All of it is _daemon_'s.
+setpriv --clear-groups --reuid _daemon_ --regid _daemon_ -- \
+    rm -f "${SNAP_COMMON}/postgresql/.pgpass"
+setpriv --clear-groups --reuid _daemon_ --regid _daemon_ -- \
+    rmdir "${SNAP_COMMON}/postgresql/logs" "${SNAP_COMMON}/postgresql/history" \
+          "${SNAP_COMMON}/postgresql/postgresql" 2>/dev/null || true

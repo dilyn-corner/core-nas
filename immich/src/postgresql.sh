@@ -68,16 +68,6 @@ record() {
     _loud
 }
 
-# Write the password postgres was initialized with for libpq to find. ':' and
-# '\' must be escaped in .pgpass.
-_write_pgpass() {
-    _quiet
-    _escaped="$(snapctl get postgresql.password | sed 's/[\\:]/\\&/g')"
-    # shellcheck disable=2016
-    _setpriv sh -c 'umask 077; printf "*:*:*:*:%s\n" "$1" > "$2"' sh "${_escaped}" "${PGPASSFILE}"
-    _loud
-}
-
 init() {
     # initdb comes from the provider. Without it, wait: connect-plug-postgresql
     # runs this again once the provider is connected.
@@ -97,7 +87,6 @@ init() {
     # the AppArmor profile denies root the capabilities to work in it.
     mkdir -p "${SNAP_COMMON}/postgresql"
     chown _daemon_:_daemon_ "${SNAP_COMMON}/postgresql"
-    _write_pgpass
 
     if [ -z "$(cluster_major)" ]; then
         # initdb creates PGDATA itself, mode 0700, so its parent must be
@@ -138,6 +127,12 @@ createdb() {
         log "INFO" "postgresql interface not connected; waiting for dilyn-postgresql"
         exit 0
     }
+
+    # libpq takes the password from the environment; not traced
+    _quiet
+    PGPASSWORD="$(snapctl get postgresql.password)"
+    export PGPASSWORD
+    _loud
 
     log "INFO" "Waiting for postgresql at ${_host}:${_port}"
     for _ in $(seq 60); do
