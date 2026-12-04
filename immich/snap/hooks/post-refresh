@@ -11,4 +11,29 @@
 # set them now, before services restart and read them, and record what the
 # existing cluster was created with.
 "${SNAP}/usr/bin/defaults.sh"
+
+# Revisions before this one ignored these options and always used the values
+# below, so setting one had no effect. Honouring it now would point immich
+# somewhere else, and record would lock the wrong value in. Set them to what
+# was really in use, once. Those revisions always had a local cluster but no
+# postgresql.initialized record; a remote database never has a local cluster,
+# so it is left alone. Epoch 1 can drop this.
+if [ -z "$(snapctl get postgresql.initialized)" ] &&
+   [ -n "$("${SNAP}/usr/bin/postgresql.sh" cluster_major)" ]; then
+    # Not traced: one of these is the password
+    { set +x; } 2>/dev/null
+    for _pair in postgresql.hostname=127.0.0.1 postgresql.port=5433     \
+                 postgresql.username=postgres  postgresql.password=postgres \
+                 postgresql.dbname=immich      redis.hostname=127.0.0.1  \
+                 redis.port=6379; do
+        _key="${_pair%%=*}"
+        _val="${_pair#*=}"
+        if [ "$(snapctl get "${_key}")" != "${_val}" ]; then
+            echo "WARN: ${_key} had no effect before this revision; setting it to the value in use"
+            snapctl set "${_key}=${_val}"
+        fi
+    done
+    set -x
+fi
+
 "${SNAP}/usr/bin/postgresql.sh" record
