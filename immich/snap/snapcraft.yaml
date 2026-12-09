@@ -476,10 +476,13 @@ parts:
     override-prime: |
       craftctl default
 
-      find /snap/dilyn-jellyfin-ffmpeg/current/usr/lib -type f -o -type l |\
-        while read -r file; do
-          rm -f "${CRAFT_PRIME}/${file##*/current/}"
-        done
+      # Avoid trimming the overlap for now; the ffmpeg dirs should end up
+      # first in the relevant variables, this is mostly to trim size and causes
+      # failures between ffmpeg7 and 8 - e.g. 7 provides libcairo, 8 does not.
+      # find /snap/dilyn-jellyfin-ffmpeg/current/usr/lib -type f -o -type l |\
+      #   while read -r file; do
+      #     rm -f "${CRAFT_PRIME}/${file##*/current/}"
+      #   done
 
       # These files seem to come from nowhere. They aren't necessary at least.
       rm -f "${CRAFT_PRIME}/qemu_bcrypt."*
