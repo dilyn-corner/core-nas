@@ -6,7 +6,7 @@
 SELF="$( cd -- "$(dirname "$0")/.." ; pwd -P )/usr"
 
 reglib=${SELF}/lib
-regvk=${SELF}/usr/share/vulkan
+regvk=${SELF}/share/vulkan
 jellylib=${SELF}/lib/jellyfin-ffmpeg/lib
 jellyvk=${SELF}/lib/jellyfin-ffmpeg/share
 
