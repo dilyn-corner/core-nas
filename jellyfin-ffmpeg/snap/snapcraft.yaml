@@ -34,14 +34,14 @@ package-repositories:
     components: [main]
     architectures: [$CRAFT_ARCH_BUILD_FOR]
     key-id: 4918AABC486CA052358D778D49023CD01DE21A7B
-  # To what extent do we want ROCm versus just VA-API? ROCm adds 500MB
-  # - type: apt
-  #   url: https://repo.radeon.com/rocm/apt/debian
-  #   priority: prefer
-  #   suites: [jammy]
-  #   components: [main]
-  #   architectures: [$CRAFT_ARCH_BUILD_FOR]
-  #   key-id: CA8BB4727A47B4D09B4EE8969386B48A1A693C5C
+    # To what extent do we want ROCm versus just VA-API? ROCm adds 500MB
+    # - type: apt
+    #   url: https://repo.radeon.com/rocm/apt/debian
+    #   priority: prefer
+    #   suites: [jammy]
+    #   components: [main]
+    #   architectures: [$CRAFT_ARCH_BUILD_FOR]
+    #   key-id: CA8BB4727A47B4D09B4EE8969386B48A1A693C5C
 
 # All of the libraries in this snap may well be unused; these are meant entirely
 # for consumption. Any binaries here which use them is purely incidental.
@@ -82,15 +82,15 @@ apps:
     plugs: [opengl]
 
   clinfo:
-    <<: *_apps
+    !!merge <<: *_apps
     command: usr/bin/clinfo
 
   vulkaninfo:
-    <<: *_apps
+    !!merge <<: *_apps
     command: usr/bin/vulkaninfo
 
   vainfo:
-    <<: *_apps
+    !!merge <<: *_apps
     command: usr/bin/vainfo
 
 parts:
@@ -98,7 +98,7 @@ parts:
     plugin: nil
     stage-packages:
       - clinfo:${CRAFT_ARCH_BUILD_FOR}
-      - jellyfin-ffmpeg7:${CRAFT_ARCH_BUILD_FOR}
+      - jellyfin-ffmpeg8:${CRAFT_ARCH_BUILD_FOR}
       - libdrm-common:all
       - va-driver-all:${CRAFT_ARCH_BUILD_FOR}
       - vulkan-tools:${CRAFT_ARCH_BUILD_FOR}
@@ -108,7 +108,7 @@ parts:
           - vainfo:${CRAFT_ARCH_BUILD_FOR}
     override-build: |
       craftctl default
-      craftctl set version="$(dpkg-deb -f "${CRAFT_PART_BUILD}/../stage_packages/jellyfin-ffmpeg7_"*.deb Version)"
+      craftctl set version="$(dpkg-deb -f "${CRAFT_PART_BUILD}/../stage_packages/jellyfin-ffmpeg8_"*.deb Version)"
     organize:
       lib/: usr/lib/
       usr/lib/jellyfin-ffmpeg/ffmpeg: usr/bin/ffmpeg
@@ -146,7 +146,7 @@ parts:
     source: src/
     organize:
       graphics-core22-provider-wrapper: bin/
-    override-prime: |
+    override-prime: |-
       craftctl default
 
       sed -i "s/_arch/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/g" \
