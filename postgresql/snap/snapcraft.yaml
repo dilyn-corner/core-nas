@@ -28,9 +28,14 @@ description: |
 grade: stable
 confinement: strict
 
-# Minimum snapd version to support using setpriv from base snap
-# https://github.com/canonical/snapd/commit/1792fa040db787d766098ba4238dbcfaddfe0f7e
-assumes: [snapd2.68]
+# 1* moves this snap's own cluster to PostgreSQL 18 (see src/migrate.sh), which
+# epoch 0 revisions cannot run; they still find the untouched 14 cluster if
+# reverted to. PostgreSQL 14 stays in the snap itself, as consumers over the
+# postgresql slot run their own clusters on it.
+epoch: 1*
+
+# snapd2.76: for better component support in snapctl
+assumes: [snapd2.76]
 
 architectures:
   - build-on: [amd64]
@@ -76,6 +81,7 @@ hooks:
       PATH: "${SNAP}/usr/lib/postgresql/14/bin:${PATH}"
       LD_LIBRARY_PATH: "${SNAP}/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:${LD_LIBRARY_PATH}"
       PERL5LIB: "${PERL5LIB}:${SNAP}/usr/share/perl5:${SNAP}/usr/share/perl"
+      PG_TRIPLET: ${CRAFT_ARCH_TRIPLET_BUILD_FOR}
   default-configure:
     plugs: *_plugs
     environment: *_env
@@ -88,6 +94,14 @@ apps:
     stop-command: launch-postgresql stop
     reload-command: launch-postgresql reload
     start-timeout: 10m
+    plugs: *_plugs
+    environment: *_env
+
+  # Upgrades a PostgreSQL 14 database to 18
+  migrate:
+    after: [postgresql]
+    command: migrate.sh
+    daemon: simple
     plugs: *_plugs
     environment: *_env
 
@@ -104,6 +118,8 @@ apps:
     environment:
       !!merge <<: *_env
       PSQLRC: $SNAP_COMMON/.psqlrc
+      PGHOST: $SNAP_COMMON/postgresql
+      PGUSER: postgres
 
 parts:
   postgresql:
@@ -113,7 +129,7 @@ parts:
       - perl:${CRAFT_ARCH_BUILD_FOR}
       - postgresql-14:${CRAFT_ARCH_BUILD_FOR}
       # For landscape. Ideally landscape (as a snap) would ship these. We need
-      # the extension control file bu that's not in the normal search path and
+      # the extension control file but that's not in the normal search path and
       # not modifiable until postgresql 18:
       # https://github.com/postgres/postgres/commit/4f7f7b0375854e2f89876473405a8f21c95012af
       # There's no good reason it should be here and not with landscape;
@@ -130,12 +146,33 @@ parts:
   # control file but that's not in the normal search path and not modifiable
   # until postgresql 18:
   # https://github.com/postgres/postgres/commit/4f7f7b0375854e2f89876473405a8f21c95012af
-  # immich requires 0.7.0 <= pgvector < 1.0.0, 0.3.0 <= vchord < 0.5.0, and 14 <= postgresql < 18
-  # This pgvector should be 0.8.0-1.pgdg22.04+1
-  # This vchord should be 0.4.3
-  # This postgresql should be 14
+  # This will drop in epoch 1
   vchord:
     plugin: dump
     source: https://github.com/tensorchord/VectorChord/releases/download/0.4.3/postgresql-14-vchord_0.4.3-1_${CRAFT_ARCH_BUILD_FOR}.deb
     stage-packages:
       - postgresql-14-pgvector:${CRAFT_ARCH_BUILD_FOR}
+
+  # The component. JIT is never used, so the large LLVM dependency is left out.
+  pg18:
+    plugin: dump
+    source: https://github.com/tensorchord/VectorChord/releases/download/1.1.0/postgresql-18-vchord_1.1.0-1_${CRAFT_ARCH_BUILD_FOR}.deb
+    stage-packages:
+      - postgresql-18:${CRAFT_ARCH_BUILD_FOR}
+      - postgresql-18-pgvector:${CRAFT_ARCH_BUILD_FOR}
+    organize:
+      usr: (component/pg18)/usr
+    prime:
+      - (component/pg18)/usr/lib/postgresql/18
+      - (component/pg18)/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}
+      - (component/pg18)/usr/share/postgresql/18
+      - -(component/pg18)/usr/lib/postgresql/18/lib/llvmjit*
+      - -(component/pg18)/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libLLVM*
+
+components:
+  pg18:
+    type: standard
+    summary: PostgreSQL 18, which this snap's own database runs on
+    description: |-
+      The PostgreSQL 18 binaries, libraries and vector extensions this snap's
+      database is upgraded to and then runs on. Installed automatically.

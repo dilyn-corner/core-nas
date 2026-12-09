@@ -1,8 +1,7 @@
 #!/bin/sh -eux
 
-_setpriv() {
-    setpriv --clear-groups --reuid _daemon_ --regid _daemon_ -- "$@"
-}
+# shellcheck source=../../src/pg-common.sh
+. "${SNAP}/pg-common.sh"
 
 # The cluster trusts local connections (see pg_hba.conf), so the password only
 # matters to clients that are made to use password authentication.
@@ -26,8 +25,11 @@ _pw="$(snapctl get dbpass)"
 printf '%s\n' "${_pw:-postgres}" | _setpriv sh -c 'cat > "$1"' sh "${_pwfile}"
 set -x
 
-# Create a cluster so that postgres is available immediately.
-_setpriv initdb                        \
+# Create a cluster so that postgres is available immediately, with the newest
+# PostgreSQL there is. On a store install that is this snap's own 14, as the
+# pg18 component arrives later; migrate.sh then upgrades it like any other.
+pg_find 18 || pg_find 14
+_pg initdb                             \
     --pgdata="${SNAP_COMMON}/database" \
     --username=postgres                \
     --pwfile="${_pwfile}"              \

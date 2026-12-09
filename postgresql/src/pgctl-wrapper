@@ -1,6 +1,10 @@
 #!/bin/sh -eux
 
-setpriv               \
-  --clear-groups      \
-  --reuid _daemon_ \
-  --regid _daemon_ -- "${SNAP}/usr/bin/pg_ctl" "$@"
+# shellcheck source=pg-common.sh
+. "${SNAP}/pg-common.sh"
+
+# This snap is in a transitory period so we should use whatever pg version the
+# cluster expects, which would be earlier epoch's version if a migration hasn't
+# run.
+pg_find "$(cluster_major)" || pg_find 14
+_pg pg_ctl "$@"

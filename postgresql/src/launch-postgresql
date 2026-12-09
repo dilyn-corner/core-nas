@@ -1,22 +1,31 @@
 #!/bin/sh -eux
 
-_setpriv() {
-	setpriv --clear-groups --reuid _daemon_ --regid _daemon_ -- "$@"
-}
-
-log() {
-    printf '%s: %s\n' "$1" "$2"
-}
+# shellcheck source=pg-common.sh
+. "${SNAP}/pg-common.sh"
 
 # A pid not existing is probably fine, so we shouldn't error here. If we're
 # running start(), a pid definitely shouldn't exist, so we definitely shouldn't
 # error here.
-_pg_pid="$(_setpriv head -1 "${SNAP_COMMON}/database/postmaster.pid" || true)"
+_pg_pid="$(_setpriv head -1 "${PGDATA}/postmaster.pid" || true)"
 
 start() {
-    log "INFO" "Starting postgresql database"
-    _setpriv postgres -h 127.0.0.1   \
-        -D "${SNAP_COMMON}/database" \
+    _major="$(cluster_major)"
+    [ -n "${_major}" ] || {
+        log "INFO" "No cluster in ${PGDATA}"
+        exit 0
+    }
+
+    # The cluster runs on the PostgreSQL it is; without it, wait rather than
+    # fail in a restart loop. migrate.sh starts this again once it is there.
+    pg_find "${_major}" || {
+        log "INFO" "PostgreSQL ${_major} is not available; waiting for the pg${_major} component"
+        snapctl set-health --code=postgresql-missing waiting "Waiting for the pg${_major} component"
+        exit 0
+    }
+
+    log "INFO" "Starting PostgreSQL ${_major} database"
+    _pg postgres -h 127.0.0.1        \
+        -D "${PGDATA}"               \
         -k "${SNAP_COMMON}/postgresql"
 }
 
