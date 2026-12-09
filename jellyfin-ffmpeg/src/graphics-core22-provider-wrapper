@@ -17,6 +17,8 @@ LIBVA_DRIVERS_PATH=${jellylib}/dri:${LIBVA_DRIVERS_PATH:+$LIBVA_DRIVERS_PATH:}${
 XDG_DATA_DIRS="${jellyvk}:${XDG_DATA_DIRS:+$XDG_DATA_DIRS:}${SELF}/share"
 VK_LAYER_PATH=${jellyvk}/vulkan/explicit_layer.d:${VK_LAYER_PATH:+$VK_LAYER_PATH:}${regvk}/implicit_layer.d:${regvk}/explicit_layer.d
 
+OPENCL_VENDOR_PATH="${SELF%/usr}/etc/OpenCL/vendors"
+
 # If the host provides some things, use them. These are in the default
 # LD_LIBRARY_PATH, but in case the snap dropped it inadvertently.
 if [ -d "/var/lib/snapd/lib" ]; then
@@ -32,6 +34,7 @@ export VK_LAYER_PATH
 export LD_LIBRARY_PATH
 export LIBGL_DRIVERS_PATH
 export LIBVA_DRIVERS_PATH
+export OPENCL_VENDOR_PATH
 
 # Some Intel platforms will fail to register on certain kernel versions.
 # At least 6.8 is effected.

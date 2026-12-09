@@ -48,8 +48,6 @@ plugs:
 layout:
   /etc/fonts:
     bind: $SNAP/etc/fonts
-  /etc/OpenCL:
-    symlink: $SNAP/graphics/etc/OpenCL
   /etc/igfx_user_feature_next.txt:
     symlink: $SNAP_DATA/igfx_user_feature_next.txt
   /usr/share/fonts:
@@ -100,7 +98,7 @@ parts:
     source: src/
     organize:
       graphics-core22-wrapper: bin/graphics-core22-wrapper
-    override-prime: |
+    override-prime: |-
       craftctl default
 
       find /snap/dilyn-jellyfin-ffmpeg/current/usr/lib -type f -o -type l |\
