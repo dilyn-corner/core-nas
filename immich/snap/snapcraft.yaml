@@ -33,6 +33,8 @@ description: |
   manage its own database as configured using the postgresql snap, and it should
   handle any graphical needs via the graphics libraries snap.
 
+  Icon used under the Flaticon license and is by ViconsDesign.
+
 grade: stable
 confinement: strict
 
